@@ -1,27 +1,26 @@
-# Stage 1: Build stage
+# Multi-Stage Dockerfile for sample-react-app
+# Stage 1: Build static assets using Node.js alpine
 FROM node:18-alpine AS builder
 
 WORKDIR /app
 
-# Copy package management files
-COPY package.json yarn.lock ./
+# Copy dependency specifications
+COPY package.json package-lock.json ./
 
-# Install dependencies with frozen lockfile for deterministic builds
-RUN yarn install --frozen-lockfile
+# Install dependencies deterministically
+RUN npm ci
 
-# Copy source code and configuration
+# Copy source code and build production bundle
 COPY . .
+RUN npm run build
 
-# Run production build
-RUN yarn build
+# Stage 2: Serve static assets using Nginx alpine
+FROM nginx:alpine AS runner
 
-# Stage 2: Serving stage
-FROM nginx:alpine
-
-# Copy custom Nginx configuration if needed or use default static html dir
+# Copy customized Nginx configuration if needed or default static distribution
 COPY --from=builder /app/build /usr/share/nginx/html
 
-# Expose HTTP port 80
+# Expose HTTP port
 EXPOSE 80
 
 CMD ["nginx", "-g", "daemon off;"]
